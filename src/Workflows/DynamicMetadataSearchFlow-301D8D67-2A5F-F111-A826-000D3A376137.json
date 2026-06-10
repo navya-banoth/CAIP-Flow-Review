@@ -1,0 +1,722 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "api": {
+          "name": "shared_sharepointonline"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_243d2"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "searchText",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Enterprise",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "e1463e4a-c864-424e-810d-f5b20af7e502"
+          }
+        }
+      },
+      "actions": {
+        "Get_items": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "ff2ce09f-7d2e-4225-a517-48b3f39274e0"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "operationId": "GetItems",
+              "connectionName": "shared_sharepointonline"
+            }
+          },
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 5000
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "9c4e5448-7386-4276-abee-c4e41a3e59f0"
+          }
+        },
+        "Respond_to_Copilot": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "metadatamatch": {
+                  "title": "metadataMatch",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "statusCode": 200,
+            "body": {
+              "metadatamatch": "@{variables('metadataResult')}"
+            }
+          },
+          "runAfter": {
+            "Condition": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "ecfe04d7-ad05-4ce9-b189-c451068730f0"
+          }
+        },
+        "Filter_array_1": {
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Get_items')?['body/value']",
+            "where": "@equals(trim(toLower(string(item()?['TagValue']))), trim(toLower(string(triggerBody()?['text']))))"
+          },
+          "runAfter": {
+            "DebugFirstTagValue": [
+              "Succeeded"
+            ]
+          }
+        },
+        "MatchedTagName": {
+          "type": "Compose",
+          "inputs": "@first(body('Filter_array_1'))?['TagName']",
+          "runAfter": {
+            "Filter_array_1": [
+              "Succeeded"
+            ]
+          }
+        },
+        "MatchedTagValue": {
+          "type": "Compose",
+          "inputs": "@first(body('Filter_array_1'))?['TagValue']",
+          "runAfter": {
+            "MatchedTagName": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Get_items_1": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "operationId": "GetItems",
+              "connectionName": "shared_sharepointonline"
+            }
+          },
+          "runAfter": {
+            "MatchedTagValue": [
+              "Succeeded"
+            ]
+          }
+        },
+        "DebugSearchText": {
+          "type": "Compose",
+          "inputs": "@triggerBody()?['text']",
+          "runAfter": {
+            "debug": [
+              "Succeeded"
+            ]
+          }
+        },
+        "DebugFirstTagValue": {
+          "type": "Compose",
+          "inputs": "@first(body('Get_items')?['value'])?['TagValue']",
+          "runAfter": {
+            "DebugSearchText": [
+              "Succeeded"
+            ]
+          }
+        },
+        "debug": {
+          "type": "Compose",
+          "inputs": "@length(body('Get_items')?['value'])",
+          "runAfter": {
+            "Get_items": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Switch": {
+          "type": "Switch",
+          "expression": "@coalesce(outputs('MatchedTagName'), '')",
+          "default": {
+            "actions": {
+              "Set_variable": {
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "varPartOfTaxonomy",
+                  "value": false
+                }
+              }
+            }
+          },
+          "cases": {
+            "Segment": {
+              "actions": {
+                "Filter_Segment": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_1')?['body/value']",
+                    "where": "@equals(item()?['Segment'],outputs('MatchedTagValue'))"
+                  }
+                },
+                "Select_Segment": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_Segment')",
+                    "select": {
+                      "Title": "@item()?['Title']",
+                      "FilePath": "@item()?['FilePath']",
+                      "Summary": "@item()?['Summary']",
+                      "Segment": "@item()?['Segment']"
+                    }
+                  },
+                  "runAfter": {
+                    "Filter_Segment": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Set_segment": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "@string(body('Select_Segment'))"
+                  },
+                  "runAfter": {
+                    "Select_Segment": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "case": "Segment"
+            },
+            "Content_Category": {
+              "actions": {
+                "Filter_Content_Category": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_1')?['body/value']",
+                    "where": "@equals(item()?['ContentCategory'],outputs('MatchedTagValue'))"
+                  }
+                },
+                "Select_Content_Category": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_Content_Category')",
+                    "select": {
+                      "Title": "@item()?['Title']",
+                      "FilePath": "@item()?['FilePath']",
+                      "Summary": "@item()?['Summary']",
+                      "ContentCategory": "@item()?['ContentCategory']"
+                    }
+                  },
+                  "runAfter": {
+                    "Filter_Content_Category": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Set_Content_Category": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "@string(body('Select_Content_Category'))"
+                  },
+                  "runAfter": {
+                    "Select_Content_Category": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "case": "Content Category"
+            },
+            "Usage_Scope": {
+              "actions": {
+                "Filter_Usage_Scope": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_1')?['body/value']",
+                    "where": "@equals(item()?['Usage Scope'],outputs('MatchedTagValue'))"
+                  }
+                },
+                "Select_Usage_Scope": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_Usage_Scope')",
+                    "select": {
+                      "Title": "@item()?['Title']",
+                      "FilePath": "@item()?['FilePath']",
+                      "Summary": "@item()?['Summary']",
+                      "UsageScope": "@item()?['UsageScope']"
+                    }
+                  },
+                  "runAfter": {
+                    "Filter_Usage_Scope": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Set_Usage_Scope": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "@string(body('Select_Usage_Scope'))"
+                  },
+                  "runAfter": {
+                    "Select_Usage_Scope": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "case": "Usage Scope"
+            },
+            "Audience_": {
+              "actions": {
+                "Filter_Audience": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_1')?['body/value']",
+                    "where": "@equals(item()?['Audience'],outputs('MatchedTagValue'))"
+                  }
+                },
+                "Select_Audience": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_Audience')",
+                    "select": {
+                      "Title": "@item()?['Title']",
+                      "FilePath": "@item()?['FilePath']",
+                      "Summary": "@item()?['Summary']",
+                      "Audience": "@item()?['Audience']"
+                    }
+                  },
+                  "runAfter": {
+                    "Filter_Audience": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Set_Audience": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "@string(body('Select_Audience'))"
+                  },
+                  "runAfter": {
+                    "Select_Audience": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "case": "Audience "
+            },
+            "Industry_": {
+              "actions": {
+                "Set_Industry": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "@string(body('Select_Industry'))"
+                  },
+                  "runAfter": {
+                    "Select_Industry": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Filter_Industry": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_1')?['body/value']",
+                    "where": "@equals(item()?['Industry'],outputs('MatchedTagValue'))"
+                  }
+                },
+                "Select_Industry": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_Industry')",
+                    "select": {
+                      "Title": "@item()?['Title']",
+                      "FilePath": "@item()?['FilePath']",
+                      "Summary": "@item()?['Summary']",
+                      "Industry": "@item()?['Industry']"
+                    }
+                  },
+                  "runAfter": {
+                    "Filter_Industry": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "case": "Industry "
+            },
+            "CXO_": {
+              "actions": {
+                "Filter_CXO": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_1')?['body/value']",
+                    "where": "@equals(item()?['CXO'],outputs('MatchedTagValue'))"
+                  }
+                },
+                "Select_CXO": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_CXO')",
+                    "select": {
+                      "Title": "@item()?['Title']",
+                      "FilePath": "@item()?['FilePath']",
+                      "Summary": "@item()?['Summary']",
+                      "CXO": "@item()?['CXO']"
+                    }
+                  },
+                  "runAfter": {
+                    "Filter_CXO": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Set_CXO": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "@string(body('Select_CXO'))"
+                  },
+                  "runAfter": {
+                    "Select_CXO": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "case": "CXO "
+            },
+            "Solution_Area": {
+              "actions": {
+                "Filter_Solution_Area": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_1')?['body/value']",
+                    "where": "@equals(item()?['SolutionArea'],outputs('MatchedTagValue'))"
+                  }
+                },
+                "Select_Solution_Area": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_Solution_Area')",
+                    "select": {
+                      "Title": "@item()?['Title']",
+                      "FilePath": "@item()?['FilePath']",
+                      "Summary": "@item()?['Summary']",
+                      "Solution Area": "@item()?['SolutionArea']"
+                    }
+                  },
+                  "runAfter": {
+                    "Filter_Solution_Area": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Set_Solution_Area": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "@string(body('Select_Solution_Area'))"
+                  },
+                  "runAfter": {
+                    "Select_Solution_Area": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "case": "Solution Area"
+            }
+          },
+          "runAfter": {
+            "Initialize_variable-metadataResult": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Initialize_variable_-_PartOfTaxonomyMaster": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varPartOfTaxonomy",
+                "type": "boolean",
+                "value": true
+              }
+            ]
+          },
+          "runAfter": {
+            "": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Condition": {
+          "type": "If",
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@variables('varPartOfTaxonomy')",
+                  "@false"
+                ]
+              }
+            ]
+          },
+          "actions": {
+            "Get_items_GTM_Hierarchy": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "afad66d6-35ce-4376-9934-783cba6ceb1a"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "GetItems",
+                  "connectionName": "shared_sharepointonline"
+                }
+              }
+            },
+            "Filter_array_Conversation": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('Get_items_GTM_Hierarchy')?['body/value']",
+                "where": "@equals(item()?['Conversation'],outputs('MatchedTagValue'))"
+              },
+              "runAfter": {
+                "Get_items_GTM_Hierarchy": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Filter_array_CustomerOutcome": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('Get_items_GTM_Hierarchy')?['body/value']",
+                "where": "@equals(item()?['CustomerOutcome'],outputs('MatchedTagValue'))"
+              },
+              "runAfter": {
+                "Filter_array_Conversation": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Filter_array_Scenario": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('Get_items_GTM_Hierarchy')?['body/value']",
+                "where": "@equals(item()?['Scenario'],outputs('MatchedTagValue'))"
+              },
+              "runAfter": {
+                "Filter_array_CustomerOutcome": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Filter_product": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('Get_items_GTM_Hierarchy')?['body/value']",
+                "where": "@equals(item()?['Product'],outputs('MatchedTagValue'))"
+              },
+              "runAfter": {
+                "Filter_array_Scenario": [
+                  "SUCCEEDED"
+                ]
+              }
+            },
+            "Condition_1": {
+              "type": "If",
+              "expression": {
+                "and": [
+                  {
+                    "greater": [
+                      "@length(body('Filter_array_Conversation'))",
+                      0
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Set_variable_1": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "metadataResult",
+                    "value": "Conversation matched"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Condition_2": {
+                    "type": "If",
+                    "expression": {
+                      "and": [
+                        {
+                          "greater": [
+                            "@length(body('Filter_array_CustomerOutcome'))",
+                            0
+                          ]
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "Set_variable_2": {
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "metadataResult",
+                          "value": "Customer Outcome matched"
+                        }
+                      }
+                    },
+                    "else": {
+                      "actions": {
+                        "Condition_3": {
+                          "type": "If",
+                          "expression": {
+                            "and": [
+                              {
+                                "greater": [
+                                  "@length(body('Filter_array_Scenario'))",
+                                  0
+                                ]
+                              }
+                            ]
+                          },
+                          "actions": {
+                            "Set_variable_3": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "metadataResult",
+                                "value": "Scenario matched"
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Condition_4": {
+                                "type": "If",
+                                "expression": {
+                                  "and": [
+                                    {
+                                      "greater": [
+                                        "@length(body('Filter_product'))",
+                                        0
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "actions": {
+                                  "Set_variable_4": {
+                                    "type": "SetVariable",
+                                    "inputs": {
+                                      "name": "metadataResult",
+                                      "value": "Product matched"
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "actions": {}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Filter_product": [
+                  "SUCCEEDED"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          },
+          "runAfter": {
+            "Switch": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_variable-metadataResult": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "metadataResult",
+                "type": "string"
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_variable_-_PartOfTaxonomyMaster": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

@@ -1,0 +1,10 @@
+<botcomponent schemaname="new_sharePointDocumentFinder.action.Untitled">
+  <componenttype>9</componenttype>
+  <iscustomizable>0</iscustomizable>
+  <name>Untitled</name>
+  <parentbotid>
+    <schemaname>new_sharePointDocumentFinder</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

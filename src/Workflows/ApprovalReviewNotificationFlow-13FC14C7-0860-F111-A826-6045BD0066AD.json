@@ -1,0 +1,420 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_office365groups": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedoffice365groups_35ceb"
+        },
+        "api": {
+          "name": "shared_office365groups"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedoffice365_49358"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_teams": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedteams_38e2e"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      },
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_edb51"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "When_an_item_is_created_or_modified": {
+          "recurrence": {
+            "interval": 1,
+            "frequency": "Minute"
+          },
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "14792f6f-b412-425d-962a-ca9904995cc7"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetOnUpdatedItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@and(equals(triggerOutputs()?['body/ReviewStatus']?['Value'],'Pending Review'),equals(triggerOutputs()?['body/IsApproversNotified'],false))"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Condition_to_check_if_already_Approvers_Notified": {
+          "actions": {
+            "List_group_members": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "c13b2354-1c21-49bc-8a80-360124c31045"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365groups",
+                  "operationId": "ListGroupMembers",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365groups"
+                },
+                "parameters": {
+                  "groupId": "486919ba-5ae7-4abc-a9fd-7ee7df1a2ad7"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Apply_to_each": {
+              "foreach": "@outputs('List_group_members')?['body/value']",
+              "actions": {
+                "Compose_Email": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "102d1a9d-2153-4932-a77d-b4198d021361"
+                  },
+                  "type": "Compose",
+                  "inputs": "@items('Apply_to_each')?['mail']"
+                },
+                "Condition_2(need_to_remove_after_actual_m365_group)": {
+                  "actions": {
+                    "Send_an_email_(V2)": {
+                      "runAfter": {},
+                      "metadata": {
+                        "operationMetadataId": "09be4fae-16bc-4ae1-a243-b2d2b33be136"
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{outputs('Compose_Email')};v-pikulverma@microsoft.com",
+                          "emailMessage/Subject": "Review Pending for CAIP: @{triggerOutputs()?['body/Title']}",
+                          "emailMessage/Body": "<p>Hello @{items('Apply_to_each')?['displayName']},</p>\n<p> A document has recently been published in the CAIP repository, and the system has generated tags automatically based on the document content.\n<br/>\n Please review the generated tags and update them if any corrections are needed.</p>\n <b>Title:</b>  @{triggerOutputs()?['body/Title']}\n<br/>\n <b> Review Item:</b> <a href=\"@{triggerOutputs()?['body/{Link}']}\"> Click here</a>\n<br/>\n <b>Status:</b> @{triggerOutputs()?['body/ReviewStatus/Value']}\n<br/>\n <b>Created by:</b> @{triggerOutputs()?['body/FileAuthor']}\n<br/>\n<br/>\nThank you,\n<br/>\n<p><b>NOTE: THIS IS AN AUTO GENERATED EMAIL SENT THROUGH ERROR HANDLING ACTION FROM POWER AUTOMATE.</b></p>",
+                          "emailMessage/Importance": "Normal"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Post_card_in_a_chat_or_channel": {
+                      "runAfter": {
+                        "Send_an_email_(V2)": [
+                          "Succeeded"
+                        ]
+                      },
+                      "metadata": {
+                        "operationMetadataId": "9bf51d3c-f119-4086-9b05-8421f5713234"
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_teams",
+                          "operationId": "PostCardToConversation",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                        },
+                        "parameters": {
+                          "poster": "Flow bot",
+                          "location": "Chat with Flow bot",
+                          "body/recipient": "@items('Apply_to_each')?['mail']",
+                          "body/messageBody": "{\n  \"$schema\": \"http://adaptivecards.io/schemas/adaptive-card.json\",\n  \"type\": \"AdaptiveCard\",\n  \"version\": \"1.4\",\n  \"body\": [\n    {\n      \"type\": \"TextBlock\",\n      \"size\": \"Large\",\n      \"weight\": \"Bolder\",\n      \"text\": \"Review Pending for CAIP: @{triggerOutputs()?['body/Title']}\"\n    },\n    {\n      \"type\": \"TextBlock\",\n      \"text\": \" A document has recently been published in the CAIP repository, and the system has generated tags automatically based on the document content. \nPlease review the generated tags and update them if any corrections are needed\",\n      \"wrap\": true\n    },\n    {\n      \"type\": \"FactSet\",\n      \"facts\": [\n        {\n          \"title\": \"Title:\",\n          \"value\": \"@{triggerOutputs()?['body/Title']}\"\n        },\n        {\n          \"title\": \"Status:\",\n          \"value\": \"@{triggerOutputs()?['body/ReviewStatus/Value']}\"\n        },\n        {\n          \"title\": \"Created By:\",\n          \"value\": \"@{triggerOutputs()?['body/FileAuthor']}\"\n        }\n      ]\n    }\n  ],\n  \"actions\": [\n    {\n      \"type\": \"Action.OpenUrl\",\n      \"title\": \"Click Here\",\n      \"url\": \"@{triggerOutputs()?['body/{Link}']}\"\n    }\n  ]\n}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Update_item": {
+                      "runAfter": {
+                        "Post_card_in_a_chat_or_channel": [
+                          "Succeeded"
+                        ]
+                      },
+                      "metadata": {
+                        "operationMetadataId": "97697637-285d-4c1f-bb32-8375682d617e"
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "PatchItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@variables('Site Url')",
+                          "table": "@variables('Summary Items List')",
+                          "id": "@triggerOutputs()?['body/ID']",
+                          "item": {
+                            "IsApproversNotified": true
+                          }
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Compose_Email": [
+                      "Succeeded"
+                    ]
+                  },
+                  "expression": {
+                    "equals": [
+                      "",
+                      "v-mdeb@microsoft.com"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "7f6fe891-8060-4cdd-9729-28b7ee3be36c"
+                  },
+                  "type": "If"
+                }
+              },
+              "runAfter": {
+                "List_group_members": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "25456bf2-24ac-4307-9d40-30ec405d3982"
+              },
+              "type": "Foreach"
+            }
+          },
+          "runAfter": {
+            "Initialize_variable_Document_Summary_Item_List": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Terminate": {
+                "runAfter": {},
+                "metadata": {
+                  "operationMetadataId": "d830b2cb-23ca-469e-9b12-2380988f819f"
+                },
+                "type": "Terminate",
+                "inputs": {
+                  "runStatus": "Succeeded"
+                }
+              }
+            }
+          },
+          "expression": {
+            "equals": [
+              "@triggerOutputs()?['body/IsApproversNotified']",
+              false
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "26f090b9-be8b-4b95-b118-c9dff97da3ca"
+          },
+          "type": "If"
+        },
+        "Initialize_Configuration": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "d9c179d8-45bb-42eb-ac53-da4ad7eda9d9"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Configuration",
+                "type": "object",
+                "value": {
+                  "SiteUrl": "@{split(triggerOutputs()?['body/{Link}'], '/_layouts')[0]}",
+                  "SupportTeam": "v-mdeb@microsoft.com",
+                  "ItemsList": "CAIP_Docs_Summary"
+                }
+              }
+            ]
+          }
+        },
+        "Parse_JSON": {
+          "runAfter": {
+            "Initialize_Configuration": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "ff53b10d-4905-4304-8d01-1342fa4ec247"
+          },
+          "type": "ParseJson",
+          "inputs": {
+            "content": "@variables('Configuration')",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "SiteUrl": {
+                  "type": "string"
+                },
+                "SupportTeam": {
+                  "type": "string"
+                },
+                "ItemsList": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "Initialize_variable_Site_Url": {
+          "runAfter": {
+            "Parse_JSON": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "513d235c-e4aa-4755-9016-e2151f96973e"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Site Url",
+                "type": "String",
+                "value": "@body('Parse_JSON')?['SiteUrl']"
+              }
+            ]
+          }
+        },
+        "Initialize_variable_-_SupportTeam": {
+          "runAfter": {
+            "Initialize_variable_Site_Url": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "cc7e62b8-1ec2-4ca9-afc4-fe5b514b7ecc"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "SupportTeam",
+                "type": "string",
+                "value": "@body('Parse_JSON')?['SupportTeam']"
+              }
+            ]
+          }
+        },
+        "Compose_flow": {
+          "runAfter": {
+            "Initialize_variable_-_SupportTeam": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "72e4f3a5-e2ac-499a-ae50-f78fa1167f83"
+          },
+          "type": "Compose",
+          "inputs": "@workflow()"
+        },
+        "Initialize_variable_-_FlowURL": {
+          "runAfter": {
+            "Compose_flow": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "82dc7bfe-5a7c-4bef-825b-a4e81f82815c"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "FlowURL",
+                "type": "string",
+                "value": "@{concat('https://flow.microsoft.com/manage/environments/', outputs('Compose_flow')['tags']['environmentName'], '/flows/', outputs('Compose_flow')['name'], '/runs/', outputs('Compose_flow')['run']['name'])}"
+              }
+            ]
+          }
+        },
+        "Initialize_variable_Document_Summary_Item_List": {
+          "runAfter": {
+            "Initialize_variable_-_FlowURL": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "e35659b7-2791-4d0b-81e0-5aee4e14471c"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "Summary Items List",
+                "type": "String",
+                "value": "@{body('Parse_JSON')?['ItemsList']}"
+              }
+            ]
+          }
+        },
+        "Send_an_email_(V2)_to_support_team": {
+          "runAfter": {
+            "Condition_to_check_if_already_Approvers_Notified": [
+              "Failed"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "0aa73118-4083-4bfc-addb-da2246799775"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SendEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "emailMessage/To": "@variables('SupportTeam')",
+              "emailMessage/Subject": "Error occured in notification CAIP flow",
+              "emailMessage/Body": "<p>Hi Support Team,<p>\n<p>While processing request, one of the flows (detail mentioned below) failed. Requesting you to check this issue on priority</p>\n<br/>\nFlow: <a href=\"@{variables('FlowURL')}\">Approval Review Notification Flow</a><br><br>\n<br/>\n<p><b>NOTE: THIS IS AN AUTO GENERATED EMAIL SENT THROUGH ERROR HANDLING ACTION FROM POWER AUTOMATE.</b></p>",
+              "emailMessage/Importance": "Normal"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      }
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}

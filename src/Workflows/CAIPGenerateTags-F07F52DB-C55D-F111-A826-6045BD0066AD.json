@@ -1,0 +1,472 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_c4c54"
+        },
+        "runtimeSource": "embedded"
+      },
+      "shared_sharepointonline": {
+        "api": {
+          "name": "shared_sharepointonline"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_4c17a"
+        },
+        "runtimeSource": "invoker"
+      },
+      "shared_onedriveforbusiness": {
+        "api": {
+          "name": "shared_onedriveforbusiness"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedonedriveforbusiness_3d41a"
+        },
+        "runtimeSource": "invoker"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {},
+              "required": []
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "616e8d2a-8628-4d31-89ca-18538de80479"
+          }
+        }
+      },
+      "actions": {
+        "Run_a_prompt": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "recordId": "62f111a7-0b06-405e-9c93-0c21ecad01d9",
+              "item/requestv2/stage_activity_json": "@variables('varGroupedStages')",
+              "item/requestv2/gtm_hierarchy_json": "@body('Select_-_GTM_Hierarchy')",
+              "item/requestv2/taxonomy_json": "@variables('varGroupedTags')",
+              "item/requestv2/document_text/base64Encoded": "@base64(body('Convert_file'))"
+            },
+            "host": {
+              "apiId": "providers/Microsoft.ProcessSimple/operationGroups/aibuilder",
+              "operationId": "aibuilderpredict_customprompt",
+              "connectionName": "shared_commondataserviceforapps"
+            },
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {
+            "Create_file": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Compose": {
+          "type": "Compose",
+          "inputs": "@outputs('Run_a_prompt')?['body/responsev2/predictionOutput/text']",
+          "runAfter": {
+            "Run_a_prompt": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Get_items_-_Taxonomy_Master": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "ff2ce09f-7d2e-4225-a517-48b3f39274e0",
+              "$top": 100
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "operationId": "GetItems",
+              "connectionName": "shared_sharepointonline"
+            }
+          },
+          "runAfter": {
+            "Initialize_variable_-_varGroupedStages": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Select_-_Taxonomy_Master": {
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('Get_items_-_Taxonomy_Master')?['body/value']",
+            "select": {
+              "tag": "@item()?['TagName']",
+              "tagvalue": "@item()?['TagValue']",
+              "tagdefinition": "@item()?['TagDefinition']",
+              "tagvaluedefinition": "@item()?['TagValueDefinition']"
+            }
+          },
+          "runAfter": {
+            "Compose_Grouped_Tags": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Get_items_-_GTM_Hierarchy": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "afad66d6-35ce-4376-9934-783cba6ceb1a",
+              "$top": 100
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "operationId": "GetItems",
+              "connectionName": "shared_sharepointonline"
+            }
+          },
+          "runAfter": {
+            "Select_-_Taxonomy_Master": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Select_-_GTM_Hierarchy": {
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('Get_items_-_GTM_Hierarchy')?['body/value']",
+            "select": {
+              "conversation": "@item()?['Conversation']",
+              "customerOutcome": "@item()?['CustomerOutcome']",
+              "scenario": "@item()?['Scenario']",
+              "products": "@item()?['Products']"
+            }
+          },
+          "runAfter": {
+            "Get_items_-_GTM_Hierarchy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Get_items_-_StageActivity": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "0f0ed3ff-c087-43bf-8733-1bea8437d500",
+              "$top": 100
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "operationId": "GetItems",
+              "connectionName": "shared_sharepointonline"
+            }
+          },
+          "runAfter": {
+            "Select_-_GTM_Hierarchy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Select_-_StageActivity": {
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('Get_items_-_StageActivity')?['body/value']",
+            "select": {
+              "stage": "@item()?['MCEMStage']",
+              "stageDefinition": "@item()?['StageDescription']",
+              "activity": "@item()?['Activity']",
+              "activityDescription": "@item()?['ActivityDescription']"
+            }
+          },
+          "runAfter": {
+            "Compose_StageActivity": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_variable_-_varGroupedTags": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varGroupedTags",
+                "type": "array"
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Select_TagNames": {
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('Get_items_-_Taxonomy_Master')?['body/value']",
+            "select": {
+              "tag": "@item()?['TagName']"
+            }
+          },
+          "runAfter": {
+            "Get_items_-_Taxonomy_Master": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Compose_UniqueTags": {
+          "type": "Compose",
+          "inputs": "@union(body('Select_TagNames'),body('Select_TagNames'))",
+          "runAfter": {
+            "Select_TagNames": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Apply_to_each": {
+          "type": "Foreach",
+          "foreach": "@outputs('Compose_UniqueTags')",
+          "actions": {
+            "Filter_array": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('Get_items_-_Taxonomy_Master')?['body/value']",
+                "where": "@equals(item()?['TagName'], items('Apply_to_each')?['tag'])"
+              }
+            },
+            "Append_to_array_variable": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "varGroupedTags",
+                "value": {
+                  "tag": "@{items('Apply_to_each')?['tag']}",
+                  "tagdefinition": "@{first(body('Filter_array'))?['TagDefinition']}",
+                  "values": "@body('Select_4')"
+                }
+              },
+              "runAfter": {
+                "Select_4": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_4": {
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Filter_array')",
+                "select": {
+                  "tagValue": "@item()?['TagValue']",
+                  "tagValueDefinition": "@item()?['TagValueDefinition']"
+                }
+              },
+              "runAfter": {
+                "Filter_array": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Compose_UniqueTags": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Compose_Grouped_Tags": {
+          "type": "Compose",
+          "inputs": "@variables('varGroupedTags')",
+          "runAfter": {
+            "Apply_to_each": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Create_file": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "folderPath": "/Documents/Projects/CAIP/Test PPT/GeneratedPDFs",
+              "name": "@outputs('Convert_file')?['headers/x-ms-file-name']",
+              "body": "@body('Convert_file')"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness",
+              "operationId": "CreateFile",
+              "connectionName": "shared_onedriveforbusiness"
+            },
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {
+            "Convert_file": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "contentTransfer": {
+              "transferMode": "Chunked"
+            }
+          }
+        },
+        "Convert_file": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "id": "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZVXWU6HNNO5RVH32INOBGMBJADT",
+              "type": "PDF"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness",
+              "operationId": "ConvertFile",
+              "connectionName": "shared_onedriveforbusiness"
+            },
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 3,
+              "interval": "PT20S"
+            }
+          },
+          "runAfter": {
+            "Select_-_StageActivity": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZVQMQOB5ZKPCJDJV6DBGNTSAN5Y": "/Documents/Projects/CAIP/Test PPT/01.13.2026- AI Apps Tech Elevate-Final-2.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZUCO45YLBJDSZEJMZTKDGRZGO4V": "/Documents/Projects/CAIP/Test PPT/AI Powered Asset Discovery and Metadata Intelligence (3).pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZRP2LTYHMA7TJBIMJRCFYX4VXNV": "/Documents/Projects/CAIP/Test PPT/FY26 PS - Azure Core Town Hall Q&A Solution Project Closure - CF_UnPr.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZQ6RR7XEAKPERGKYXBNNOO6FLAT": "/Documents/Projects/CAIP/Test PPT/FY26 PS - Azure Core Town Hall Q&A Solution Project Closure - GN.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZTYUEE6PQEBVJFY5OM6FYSU4ZE2": "/Documents/Projects/CAIP/Test PPT/FY26 PS - CENS Office RoB Project Closure.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZXPL6OB6PTYQBCKTB5UBYNG5VHF": "/Documents/Projects/CAIP/Test PPT/FY26 PS - C0 PM Next Rev Kickoff - CF_Int.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZS6W55E2M6FGZAZ5ERL2HUYRE7F": "/Documents/Projects/CAIP/Test PPT/FY26 PS - C0 PM Next Rev Kickoff - CF_Int 46 MB.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZQW6XFSCTZGR5DJ4PZ4M4X2UAMO": "/Documents/Projects/CAIP/Test PPT/FY26 PS - C0 PM Next Rev Kickoff - CF_Int 118 MB.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZSCN5TPUXONV5DITZ5JPTJT3BAP": "/Documents/Projects/CAIP/Test PPT/FY26 PS - C0 PM Next Rev Kickoff - CF_Int 105 MB.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZX3ZEPKFG2VENFJVIGNAWIR5V4Q": "/Documents/Projects/CAIP/Test PPT/TestClientPPTs/02.24.2026- AI Apps Tech Elevate.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZSFMQS3FFS3CFFYBE3MSVYGWU3Q": "/Documents/Projects/CAIP/Test PPT/TestClientPPTs/03.10.2026- AI Apps Tech Elevate.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZUEGDKX3FVLBRALBDLIQY5UQOX2": "/Documents/Projects/CAIP/Test PPT/TestClientPPTs/04.14.2026- AI Apps Tech Elevate.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZTPF5CJ6LUAJ5FZAGSQZPYXUYDO": "/Documents/Projects/CAIP/Test PPT/TestClientPPTs/08.19.2025 Inside Azure AI Apps Series-Meeting Deck.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZV4TM7V5ALUSVA3PFKHM4RIOS7N": "/Documents/Projects/CAIP/Test PPT/TestClientPPTs/09.09.2025 Tech Elevate AI Apps & Agents Series-Meeting Deck.pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZSJSEV4IOQPX5EY32YYABGMULBM": "/Documents/Projects/CAIP/Test PPT/TestClientPPTs/Innovate with AI Apps Series 8-5 (PPT&PDF).pptx",
+            "b!y9dhGNr_G0CzOq0lxqsvjWlWyn--zOxGnKAA8inbsW2H7BvR5wCkRY8_ohX4XfrE.01NSNVXZVXWU6HNNO5RVH32INOBGMBJADT": "/Documents/Projects/CAIP/Test PPT/TestClientPPTs/12.02.2025 Tech Elevate AI Apps & Agents Series-Final.pptx"
+          }
+        },
+        "Select_Stages": {
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('Get_items_-_StageActivity')?['body/value']",
+            "select": {
+              "stage": "@item()?['MCEMStage']"
+            }
+          },
+          "runAfter": {
+            "Get_items_-_StageActivity": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Compose_UniqueStages": {
+          "type": "Compose",
+          "inputs": "@union(body('Select_Stages'),body('Select_Stages'))",
+          "runAfter": {
+            "Select_Stages": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_variable_-_varGroupedStages": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varGroupedStages",
+                "type": "array"
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_variable_-_varGroupedTags": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Apply_to_each_1": {
+          "type": "Foreach",
+          "foreach": "@outputs('Compose_UniqueStages')",
+          "actions": {
+            "Filter_array_1": {
+              "type": "Query",
+              "inputs": {
+                "from": "@outputs('Get_items_-_StageActivity')?['body/value']",
+                "where": "@equals(item()?['MCEMStage'],items('Apply_to_each_1')?['stage'])"
+              }
+            },
+            "Append_to_array_variable_1": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "varGroupedStages",
+                "value": {
+                  "stage": "@{items('Apply_to_each_1')?['stage']}",
+                  "tagdefinition": "@{first(body('Filter_array_1'))?['StageDescription']}",
+                  "values": "@body('Select_Activity')"
+                }
+              },
+              "runAfter": {
+                "Select_Activity": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Select_Activity": {
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Filter_array_1')",
+                "select": {
+                  "activity": "@item()?['Activity']",
+                  "activityDescription": "@item()?['ActivityDescription']"
+                }
+              },
+              "runAfter": {
+                "Filter_array_1": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Compose_UniqueStages": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Compose_StageActivity": {
+          "type": "Compose",
+          "inputs": "@variables('varGroupedStages')",
+          "runAfter": {
+            "Apply_to_each_1": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

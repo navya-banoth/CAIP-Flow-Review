@@ -1,0 +1,54 @@
+kind: AdaptiveDialog
+beginDialog:
+  kind: OnActivity
+  id: main
+  type: Message
+  actions:
+    - kind: Question
+      id: question_RYMN74
+      interruptionPolicy:
+        allowInterruption: true
+
+      variable: Topic.searchText
+      prompt: |-
+        Enter a metadata value to search.
+
+        Examples:
+        Enterprise
+        Legal
+        IT
+        Customer Engagement
+        Resource
+      entity:
+        kind: StringPrebuiltEntity
+        sensitivityLevel: None
+
+    - kind: InvokeFlowAction
+      id: invokeFlowAction_AqCFEs
+      input:
+        binding:
+          text: =Topic.searchText
+
+      output:
+        binding:
+          metadatamatch: Topic.metadataMatch
+
+      flowId: cfb2e5e0-2260-f111-a826-002248085b3f
+
+    - kind: ConditionGroup
+      id: conditionGroup_zsthAr
+      conditions:
+        - id: conditionItem_PyqhEr
+          condition: =!IsBlank(Topic.metadataMatch)
+          actions:
+            - kind: SendActivity
+              id: sendActivity_6oQ2wX
+              activity: Matching documents found:{Topic.metadataMatch}
+
+      elseActions:
+        - kind: SendActivity
+          id: sendActivity_doty7U
+          activity: No matching documents were found. Please try another metadata value.
+
+inputType: {}
+outputType: {}

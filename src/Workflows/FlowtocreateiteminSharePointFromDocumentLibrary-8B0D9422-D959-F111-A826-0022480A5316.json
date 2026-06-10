@@ -1,0 +1,678 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_f48f8"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_onedriveforbusiness": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedonedriveforbusiness_def45"
+        },
+        "api": {
+          "name": "shared_onedriveforbusiness"
+        }
+      },
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_38b3e"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "When_a_file_is_created_or_modified_(properties_only)": {
+          "recurrence": {
+            "interval": 1,
+            "frequency": "Minute"
+          },
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "91806c70-4c8d-4391-af23-be90e38ce121"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetOnUpdatedFileItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DEV_OCEO_SpeakingEngagement",
+              "table": "f35cf00c-7525-4085-96b5-ff8edf47247b"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@endsWith(triggerOutputs()?['body/{VersionNumber}'], '.0')"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Initialize_variable": {
+          "runAfter": {
+            "Compose_2": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "7085bc7c-9a34-4894-85c0-3ae1e4b9b461"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varIsNewDocument",
+                "type": "boolean",
+                "value": false
+              }
+            ]
+          }
+        },
+        "Initialize_variable_2": {
+          "runAfter": {
+            "Initialize_variable": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "bd0ae945-d7a1-49b5-8982-dbacb7cb25da"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varExistingItemID",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "Initialize_variable_3": {
+          "runAfter": {
+            "Initialize_variable_2": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "06e83231-a68d-43bb-8811-4ff2097390fb"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "extractedText",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Get_items": {
+          "runAfter": {
+            "Initialize_variable_3": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "4869137d-b28a-48c2-8df4-0361ddd13f96"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "3efd4e66-172f-44d0-8966-34d380bb01d3",
+              "$filter": "DocumentID eq '@{triggerOutputs()?['body/ID']}'"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Condition": {
+          "actions": {
+            "Set_variable": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "9157ca37-7fa0-4e94-aefe-22cfa3c6ed0a"
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "varIsNewDocument",
+                "value": true
+              }
+            }
+          },
+          "runAfter": {
+            "Get_items": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Set_variable_2": {
+                "runAfter": {},
+                "metadata": {
+                  "operationMetadataId": "51e769d2-289f-477f-bc27-f3a253f5af47"
+                },
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "varIsNewDocument",
+                  "value": false
+                }
+              },
+              "Set_variable_3": {
+                "runAfter": {
+                  "Set_variable_2": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "operationMetadataId": "19f14daa-03e4-46f7-8816-41d416f7c709"
+                },
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "varExistingItemID",
+                  "value": "@first(body('Get_items')?['value'])?['ID']"
+                }
+              }
+            }
+          },
+          "expression": {
+            "equals": [
+              "@empty(body('Get_items')?['value'])",
+              true
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "410c0a5e-5265-4fee-8104-93063b2f2db6"
+          },
+          "type": "If"
+        },
+        "Get_file_content": {
+          "runAfter": {
+            "Delay": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "e5eea2a2-9d2f-48bc-ae24-a3e4bb62c14a"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetFileContent",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DEV_OCEO_SpeakingEngagement",
+              "id": "@triggerOutputs()?['body/{Identifier}']",
+              "inferContentType": true
+            },
+            "authentication": "@parameters('$authentication')",
+            "retryPolicy": {
+              "type": "fixed",
+              "count": 4,
+              "interval": "PT5S"
+            }
+          }
+        },
+        "Create_file": {
+          "runAfter": {
+            "Get_file_content": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "ce21212e-ae19-40b0-aaf6-c787384e0c1f"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_onedriveforbusiness",
+              "operationId": "CreateFile",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+            },
+            "parameters": {
+              "folderPath": "/Temp",
+              "name": "@{formatDateTime(utcNow(),'ddMMyyyyhhmmss')}@{triggerOutputs()?['body/{FilenameWithExtension}']}",
+              "body": "@body('Get_file_content')"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "contentTransfer": {
+              "transferMode": "Chunked"
+            }
+          }
+        },
+        "Delay_2": {
+          "runAfter": {
+            "Create_file": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "9759dce6-537a-4f75-b6c6-822669473738"
+          },
+          "type": "Wait",
+          "inputs": {
+            "interval": {
+              "count": 5,
+              "unit": "Second"
+            }
+          }
+        },
+        "Delay": {
+          "runAfter": {
+            "Condition": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "169fc808-d7ec-40e2-9cb5-985fec153ea5"
+          },
+          "type": "Wait",
+          "inputs": {
+            "interval": {
+              "count": 10,
+              "unit": "Second"
+            }
+          }
+        },
+        "Condition_to_check_if_file_type_is_pdf": {
+          "actions": {
+            "Terminate": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "0799e0ef-ff83-46b8-bd11-b3fe51aae2c9"
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Succeeded"
+              }
+            }
+          },
+          "runAfter": {
+            "Delay_2": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Convert_file": {
+                "runAfter": {},
+                "metadata": {
+                  "operationMetadataId": "5c5cfc0e-d636-48d4-9ab7-1d6927607933"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_onedriveforbusiness",
+                    "operationId": "ConvertFile",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                  },
+                  "parameters": {
+                    "id": "@outputs('Create_file')?['body/Id']",
+                    "type": "PDF"
+                  },
+                  "authentication": "@parameters('$authentication')",
+                  "retryPolicy": {
+                    "type": "fixed",
+                    "count": 4,
+                    "interval": "PT5S"
+                  }
+                }
+              },
+              "Set_variable_4": {
+                "runAfter": {
+                  "Run_a_prompt": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "operationMetadataId": "2234d58f-1c66-4a9d-a658-07cbfd505cd8"
+                },
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "extractedText",
+                  "value": "true"
+                }
+              },
+              "Run_a_prompt": {
+                "runAfter": {
+                  "Convert_file": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "operationMetadataId": "a625e549-c311-4df2-824d-12a2ae358eea"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_commondataserviceforapps",
+                    "operationId": "aibuilderpredict_customprompt",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                  },
+                  "parameters": {
+                    "recordId": "294ab79f-53c8-4108-befb-8d93e1a46f1e"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                }
+              }
+            }
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@or(endsWith(toLower(coalesce(triggerOutputs()?['body/{FilenameWithExtension}'], '')), '.pptx'),   endsWith(toLower(coalesce(triggerOutputs()?['body/{FilenameWithExtension}'], '')), '.ppt')\r\n)",
+                true
+              ]
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "0389b8d3-06f0-44aa-a5c9-afd1daacb945"
+          },
+          "type": "If"
+        },
+        "Parse_JSON": {
+          "runAfter": {
+            "Compose_3": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "e99d4579-fd79-4ba1-88f6-dda54cc97639"
+          },
+          "type": "ParseJson",
+          "inputs": {
+            "content": "@outputs('Compose_3')",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "content_category": {
+                  "type": "string"
+                },
+                "usage_scope": {
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "segment": {
+                  "type": "string"
+                },
+                "industry": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "cxo": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "solution_area": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "conversation": {
+                  "type": "string"
+                },
+                "customer_outcome": {
+                  "type": "string"
+                },
+                "scenario": {
+                  "type": "string"
+                },
+                "product": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "mcem_stage": {
+                  "type": "string"
+                },
+                "activity": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number"
+                },
+                "reasoning": {
+                  "type": "string"
+                },
+                "auto_corrections": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "Compose": {
+          "runAfter": {
+            "Parse_JSON": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "bd57576b-c4e7-4098-ab7c-f1d5d62d5f39"
+          },
+          "type": "Compose",
+          "inputs": "@body('Parse_JSON')?['tags']"
+        },
+        "Condition_2": {
+          "actions": {
+            "Create_item": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "70c20fc4-1921-4cda-9d7d-f5ff1898d3ce"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PostItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "3efd4e66-172f-44d0-8966-34d380bb01d3",
+                  "item/Title": "@triggerOutputs()?['body/{Name}']",
+                  "item/ProcessingStatus/Value": "Success",
+                  "item/ProcessedTime": "@utcNow()",
+                  "item/ContentCategory": "@body('Parse_JSON')?['content_category']",
+                  "item/UsageScope": "@body('Parse_JSON')?['usage_scope']",
+                  "item/Audience": "@join(coalesce(body('Parse_JSON')?['audience'], array()), ', ')",
+                  "item/Segment": "@body('Parse_JSON')?['segment']",
+                  "item/Industry": "@join(coalesce(body('Parse_JSON')?['industry'], array()), ', ')",
+                  "item/CXO": "@join(coalesce(body('Parse_JSON')?['cxo'], array()), ', ')",
+                  "item/SolutionArea": "@join(coalesce(body('Parse_JSON')?['solution_area'], array()), ', ')",
+                  "item/Conversations": "@body('Parse_JSON')?['conversation']",
+                  "item/CustomerOutcomes": "@body('Parse_JSON')?['customer_outcome']",
+                  "item/Scenario": "@body('Parse_JSON')?['scenario']",
+                  "item/Product": "@join(coalesce(body('Parse_JSON')?['product'], array()), ', ')",
+                  "item/MCEMStage": "@body('Parse_JSON')?['mcem_stage']",
+                  "item/Activities": "@body('Parse_JSON')?['activity']",
+                  "item/ReviewStatus/Value": "Pending Review",
+                  "item/FileName": "@triggerOutputs()?['body/{FilenameWithExtension}']",
+                  "item/FileLink": "@triggerOutputs()?['body/{Link}']",
+                  "item/DocumentID": "@triggerOutputs()?['body/ID']",
+                  "item/Summary": "<p>@{body('Parse_JSON')?['summary']}</p>",
+                  "item/DocumentVersion": "@triggerOutputs()?['body/{VersionNumber}']",
+                  "item/DocumentPath": "@triggerOutputs()?['body/{FullPath}']",
+                  "item/DocumentAuthor": "@triggerOutputs()?['body/Author/Email']"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "runAfter": {
+            "Compose": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Update_item": {
+                "runAfter": {},
+                "metadata": {
+                  "operationMetadataId": "7ab53cc1-8eac-4ae3-9c99-514027f3fb1a"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_sharepointonline",
+                    "operationId": "PatchItem",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                  },
+                  "parameters": {
+                    "dataset": "https://microsoftapc.sharepoint.com/teams/DEV_OCEO_SpeakingEngagement",
+                    "table": "58e0c099-7075-49f8-a1fa-3bb0528f19ec",
+                    "id": "@variables('varExistingItemID')",
+                    "item/ProcessedTime": "@utcNow()",
+                    "item/DocumentModifiedTime": "@triggerOutputs()?['body/Modified']",
+                    "item/Title": "@{triggerOutputs()?['body/{Name}']}:@{triggerOutputs()?['body/Title']}",
+                    "item/FileName": "@triggerOutputs()?['body/{FilenameWithExtension}']",
+                    "item/FileLink": "@triggerOutputs()?['body/{Link}']",
+                    "item/FileType/Value": "@if(endsWith(triggerOutputs()?['body/{FilenameWithExtension}'], '.pdf'), 'PDF', if(or(endsWith(triggerOutputs()?['body/{FilenameWithExtension}'], '.ppt'), endsWith(triggerOutputs()?['body/{FilenameWithExtension}'], '.pptx')), 'PPT', 'Other'))",
+                    "item/DocumentID": "@triggerOutputs()?['body/ID']",
+                    "item/Summary": "<p>@{body('Parse_JSON')?['summary']}</p>",
+                    "item/Category/Value": "HR",
+                    "item/Tags": "<p>@{outputs('Compose')}</p>",
+                    "item/DocumentVersion": "@triggerOutputs()?['body/{VersionNumber}']",
+                    "item/Status/Value": "Pending Review",
+                    "item/DocumentPath": "@triggerOutputs()?['body/{FullPath}']",
+                    "item/DocumentAuthor": "@triggerOutputs()?['body/Author/Email']"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                }
+              }
+            }
+          },
+          "expression": {
+            "equals": [
+              "@variables('varIsNewDocument')",
+              true
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "0efc75b8-fb08-4064-8387-ceb673915eec"
+          },
+          "type": "If"
+        },
+        "Compose_2": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "2449bc29-d6c5-45c9-9d9c-e2dfe0687069"
+          },
+          "type": "Compose",
+          "inputs": "@{triggerOutputs()?['body/{Author}/Email']}@{triggerOutputs()?['body/Editor/Claims']}"
+        },
+        "Compose_3": {
+          "runAfter": {
+            "Condition_to_check_if_file_type_is_pdf": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "4aa1adb5-3838-4aac-9cb5-5bb1d0116017"
+          },
+          "type": "Compose",
+          "inputs": {
+            "title": "Tech Elevate- AI Apps & Agents Solution Play Technical Enablement",
+            "content_category": "Upskilling",
+            "usage_scope": "Internal Only",
+            "audience": [
+              "Business Decision Maker",
+              "Executive",
+              "Business / Process Owner",
+              "IT Decision Maker",
+              "Technical Practitioner",
+              "Developer",
+              "Information Worker",
+              "Leadership",
+              "Seller"
+            ],
+            "segment": "Enterprise",
+            "industry": [
+              "All"
+            ],
+            "cxo": [
+              "Chief Executive Officer (CEO)",
+              "Chief Operating Officer (COO)",
+              "Chief Technology Officer (CTO)",
+              "Chief Information Security Officer (CISO)"
+            ],
+            "solution_area": [
+              "AI Apps & Agents",
+              "Solution Accelerators",
+              "Agentic AI",
+              "Microsoft IQ",
+              "Foundry",
+              "Copilot Studio",
+              "Azure",
+              "Purview",
+              "Defender for AI"
+            ],
+            "conversation": "Amplify Your Intelligence",
+            "customer_outcome": "Empower meaningful agents with shared, dynamic context intelligence",
+            "scenario": "Accelerate agent deployment with shared intelligence (Speed)",
+            "product": [
+              "Foundry",
+              "Copilot Studio",
+              "Microsoft IQ"
+            ],
+            "mcem_stage": "Inspire & Design",
+            "activity": "Define Solution Value Proposition",
+            "confidence": 0.9,
+            "reasoning": "Document focuses on AI Apps & Agents technical enablement, solution accelerators, Microsoft IQ, Foundry, Copilot Studio, and agent deployment speed. The scenario 'Accelerate agent deployment with shared intelligence (Speed)' matches best. Audience and CXO roles align with enterprise AI solution enablement. Stage and activity align with solution vision and design.",
+            "auto_corrections": []
+          }
+        }
+      }
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}

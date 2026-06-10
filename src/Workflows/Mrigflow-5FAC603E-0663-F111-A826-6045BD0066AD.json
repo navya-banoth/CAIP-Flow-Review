@@ -1,0 +1,396 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_f966f"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "metadata": {
+            "operationMetadataId": "11f47545-8771-465e-a441-6a88a2232361"
+          },
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "PromptResponse",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Please enter your input",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "title": "UserQuery",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Please enter your input",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "text",
+                "text_1"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Parse_JSON": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "cdbe2152-6fca-47f0-a075-a0cd91d58741"
+          },
+          "type": "ParseJson",
+          "inputs": {
+            "content": "@triggerBody()['text']",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "groupOperator": {
+                  "type": "string"
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "column",
+                      "operator",
+                      "values"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Initialize_ODataFilter": {
+          "runAfter": {
+            "Parse_JSON": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "a5a1d233-c688-4523-ba18-6ebaa1a3134f"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "ODataFilter",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Apply_to_each_Group": {
+          "foreach": "@body('Parse_JSON')?['groups']",
+          "actions": {
+            "Set_variable": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "f3b7d194-975b-4717-9291-1b15b6fb7834"
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "GroupCondition",
+                "value": "@{''}"
+              }
+            },
+            "Apply_to_each_Filter": {
+              "foreach": "@items('Apply_to_each_Group')?['values']",
+              "actions": {
+                "Compose_CurrentCondition": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "e90d044f-e5ba-415e-88ad-ff0fe5813e3b"
+                  },
+                  "type": "Compose",
+                  "inputs": "@concat('substringof(''', item(), ''',', items('Apply_to_each_Group')?['column'], ')')"
+                },
+                "Condition": {
+                  "actions": {
+                    "Set_variable_2": {
+                      "runAfter": {},
+                      "metadata": {
+                        "operationMetadataId": "43101662-da32-445b-9063-9d6669790a1b"
+                      },
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "GroupCondition",
+                        "value": "@{outputs('Compose_CurrentCondition')}"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Compose_CurrentCondition": [
+                      "Succeeded"
+                    ]
+                  },
+                  "else": {
+                    "actions": {
+                      "Append_to_string_variable": {
+                        "runAfter": {},
+                        "metadata": {
+                          "operationMetadataId": "6ae07456-2f8d-4762-840a-9c6945d980e1"
+                        },
+                        "type": "AppendToStringVariable",
+                        "inputs": {
+                          "name": "GroupCondition",
+                          "value": "@concat(' ', toLower(items('Apply_to_each_Group')?['operator']), ' ', outputs('Compose_CurrentCondition'))"
+                        }
+                      }
+                    }
+                  },
+                  "expression": {
+                    "equals": [
+                      "@empty(variables('GroupCondition'))",
+                      true
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "9046baa5-6c92-4f85-8b3b-24fecb61c0f5"
+                  },
+                  "type": "If"
+                }
+              },
+              "runAfter": {
+                "Set_variable": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "da55aac4-f512-4ea3-9a6a-4e217fad810a"
+              },
+              "type": "Foreach",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              }
+            },
+            "Condition_2": {
+              "actions": {
+                "Set_variable_4": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "13d4e4cb-89c0-495e-9812-4bf2604d9f4d"
+                  },
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "ODataFilter",
+                    "value": "@{concat('(', variables('GroupCondition'), ')')}"
+                  }
+                }
+              },
+              "runAfter": {
+                "Apply_to_each_Filter": [
+                  "Succeeded"
+                ]
+              },
+              "else": {
+                "actions": {
+                  "Append_to_string_variable_2": {
+                    "runAfter": {},
+                    "metadata": {
+                      "operationMetadataId": "43041c06-f108-4fa5-a585-431d8ad7211e"
+                    },
+                    "type": "AppendToStringVariable",
+                    "inputs": {
+                      "name": "ODataFilter",
+                      "value": "@concat(' and (', variables('GroupCondition'), ')')"
+                    }
+                  }
+                }
+              },
+              "expression": {
+                "equals": [
+                  "@empty(variables('ODataFilter'))",
+                  true
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "c84c5268-736f-4c9a-8e57-74eeb83b67bd"
+              },
+              "type": "If"
+            }
+          },
+          "runAfter": {
+            "Initialize_GroupCondition": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "d7b86170-b771-4d4a-b54d-4ba461d952f4"
+          },
+          "type": "Foreach",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          }
+        },
+        "Initialize_GroupCondition": {
+          "runAfter": {
+            "Initialize_ODataFilter": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "2c3c0074-eda1-4669-a7d1-2d06e00b5767"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "GroupCondition",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Get_items": {
+          "runAfter": {
+            "Apply_to_each_Group": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "ed7b9141-9f3c-4791-b6d7-d8e475b2efb2"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+              "$filter": "@variables('ODataFilter')"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Apply_to_each": {
+          "foreach": "@outputs('Get_items')?['body/value']",
+          "actions": {
+            "Compose": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "dc787e64-13c0-4bad-82c2-913180f9dffc"
+              },
+              "type": "Compose",
+              "inputs": "@items('Apply_to_each')?['Title']"
+            }
+          },
+          "runAfter": {
+            "Compose_2": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "3d8b534f-f0ee-43a9-984f-63e6a330db12"
+          },
+          "type": "Foreach"
+        },
+        "Compose_2": {
+          "runAfter": {
+            "Get_items": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "a2225fce-68d4-4aae-8dfa-5ab64c3b387f"
+          },
+          "type": "Compose",
+          "inputs": "@length(outputs('Get_items')?['body/value'])"
+        },
+        "Select": {
+          "runAfter": {
+            "Apply_to_each": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "c9d10905-39af-40a3-99bf-f6bb16814e0f"
+          },
+          "type": "Select",
+          "inputs": {
+            "from": "@outputs('Get_items')?['body/value']",
+            "select": "@concat(\r\n    '<a href=\"',\r\n    item()?['{Link}'],\r\n    '\" target=\"_blank\">',\r\n    item()?['Title'],\r\n    '</a>'\r\n)"
+          }
+        },
+        "Respond_to_Copilot": {
+          "runAfter": {
+            "Select": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "e7deecb1-cf2f-41ac-997d-cf2d6778d8c1"
+          },
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "results": "@{join(body('Select'), '<br>')}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "results": {
+                  "title": "Results",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}

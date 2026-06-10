@@ -1,0 +1,22 @@
+kind: TaskDialog
+inputs:
+  - kind: AutomaticTaskInput
+    propertyName: text
+
+  - kind: AutomaticTaskInput
+    propertyName: text_1
+
+modelDisplayName: Metadata Search Tool
+modelDescription: Search SharePoint files using metadata tags
+outputs:
+  - propertyName: searchresult
+
+action:
+  kind: InvokeFlowTaskAction
+  flowId: 25087e8c-ab59-f111-bec7-6045bd0066ad
+  connectionProperties:
+    $kind: ConnectionProperties
+    diagnostics:
+    mode: Invoker
+
+outputMode: All

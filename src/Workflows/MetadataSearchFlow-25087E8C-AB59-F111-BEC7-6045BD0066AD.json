@@ -1,0 +1,240 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_243d2"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "metadata": {
+            "operationMetadataId": "b8f61c18-7224-4f8a-9c5f-72fbce5df764"
+          },
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "description": "Please enter your input",
+                  "title": "searchType",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                },
+                "text_1": {
+                  "description": "Please enter your input",
+                  "title": "searchText",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                }
+              },
+              "required": [
+                "text",
+                "text_1"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Condition": {
+          "actions": {
+            "Get_items": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "5c76b3d2-20d3-4d40-bb3c-b29a6bbff794"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+                  "$filter": "Taxonomy2026CustomListId eq 2"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetItems",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                }
+              }
+            },
+            "Set_variable": {
+              "runAfter": {
+                "Get_items": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "b69704df-b8f5-483a-a3d7-209f723befa9"
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "finalResult",
+                "value": "@string(body('Get_items')?['value'])"
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_variable": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Condition_1": {
+                "actions": {
+                  "Get_items_1": {
+                    "runAfter": {},
+                    "metadata": {
+                      "operationMetadataId": "444967c2-c5fa-4aeb-98c9-9879dac0b062"
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                        "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+                        "$filter": "Title eq '@{triggerBody()?['text_1']}'"
+                      },
+                      "host": {
+                        "connectionName": "shared_sharepointonline",
+                        "operationId": "GetItems",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                      }
+                    }
+                  },
+                  "Set_variable_1": {
+                    "runAfter": {
+                      "Get_items_1": [
+                        "Succeeded"
+                      ]
+                    },
+                    "metadata": {
+                      "operationMetadataId": "f0584efd-6d97-4d9d-b584-c88f1275e7d8"
+                    },
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "finalResult",
+                      "value": "@string(body('Get_items_1')?['value'])"
+                    }
+                  }
+                },
+                "runAfter": {},
+                "else": {
+                  "actions": {
+                    "Set_variable_2": {
+                      "runAfter": {},
+                      "metadata": {
+                        "operationMetadataId": "24073d9d-7cac-462b-814f-f3f9cc0e801d"
+                      },
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "finalResult",
+                        "value": "Please select either Tag or DocumentName."
+                      }
+                    }
+                  }
+                },
+                "expression": {
+                  "and": [
+                    {
+                      "equals": [
+                        "@triggerBody()?['text']",
+                        "DocumentName"
+                      ]
+                    }
+                  ]
+                },
+                "metadata": {
+                  "operationMetadataId": "2eceb341-e9a4-43c1-9edb-49ac0970f319"
+                },
+                "type": "If"
+              }
+            }
+          },
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@triggerBody()?['text']",
+                  "Tag"
+                ]
+              }
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "413b83e6-341c-452e-8c06-a9278d90ae43"
+          },
+          "type": "If"
+        },
+        "Respond_to_the_agent": {
+          "runAfter": {
+            "Condition": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "fe19f48e-d1f7-4efc-b67f-ee0ea34c6e0f"
+          },
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "searchresult_": "@{variables('finalResult')}"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "searchresult_": {
+                  "title": "searchResult ",
+                  "x-ms-dynamically-added": true,
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "Initialize_variable": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "855a6ceb-392e-45f3-b5c5-abbbf9471324"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "finalResult",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": ""
+  },
+  "schemaVersion": "1.0.0.0"
+}

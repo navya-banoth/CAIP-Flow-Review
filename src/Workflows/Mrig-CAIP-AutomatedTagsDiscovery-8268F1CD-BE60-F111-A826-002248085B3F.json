@@ -1,0 +1,1523 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_a09d1"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_sharepointonline-1": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedsharepointonline_a09d1"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_onedriveforbusiness": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedonedriveforbusiness_a5828"
+        },
+        "api": {
+          "name": "shared_onedriveforbusiness"
+        }
+      },
+      "shared_onedriveforbusiness-1": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedonedriveforbusiness_a5828"
+        },
+        "api": {
+          "name": "shared_onedriveforbusiness"
+        }
+      },
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_183eb"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "When_a_file_is_created_or_modified_(properties_only)": {
+          "recurrence": {
+            "interval": 1,
+            "frequency": "Minute"
+          },
+          "splitOn": "@triggerOutputs()?['body/value']",
+          "metadata": {
+            "operationMetadataId": "91806c70-4c8d-4391-af23-be90e38ce121"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetOnUpdatedFileItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "b31b6002-9792-46e4-b810-87b57cedbf50"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "conditions": [
+            {
+              "expression": "@endsWith(triggerOutputs()?['body/{VersionNumber}'], '.0')"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Initialize_variable_-_Is_New_Document": {
+          "runAfter": {},
+          "metadata": {
+            "operationMetadataId": "7085bc7c-9a34-4894-85c0-3ae1e4b9b461"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varIsNewDocument",
+                "type": "boolean",
+                "value": false
+              }
+            ]
+          }
+        },
+        "Initialize_variable_-_Processed_Item_ID": {
+          "runAfter": {
+            "Initialize_variable_-_Is_New_Document": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "bd0ae945-d7a1-49b5-8982-dbacb7cb25da"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varExistingItemID",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "Get_items_-_Processed_List": {
+          "runAfter": {
+            "Scope_-_Get_Stage_N_Activities": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "4869137d-b28a-48c2-8df4-0361ddd13f96"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+              "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+              "$filter": "FileUniqueId eq '@{triggerOutputs()?['body/ID']}'"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Condition_-_Check_If_File_Earlier_Processed": {
+          "actions": {
+            "Set_Is_New_Document_True": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "9157ca37-7fa0-4e94-aefe-22cfa3c6ed0a"
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "varIsNewDocument",
+                "value": true
+              }
+            }
+          },
+          "runAfter": {
+            "Get_items_-_Processed_List": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Set_Is_New_Document_False": {
+                "runAfter": {},
+                "metadata": {
+                  "operationMetadataId": "51e769d2-289f-477f-bc27-f3a253f5af47"
+                },
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "varIsNewDocument",
+                  "value": false
+                }
+              },
+              "Set_Processed_Item_ID": {
+                "runAfter": {
+                  "Set_Is_New_Document_False": [
+                    "Succeeded"
+                  ]
+                },
+                "metadata": {
+                  "operationMetadataId": "19f14daa-03e4-46f7-8816-41d416f7c709"
+                },
+                "type": "SetVariable",
+                "inputs": {
+                  "name": "varExistingItemID",
+                  "value": "@first(body('Get_items_-_Processed_List')?['value'])?['ID']"
+                }
+              }
+            }
+          },
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@empty(body('Get_items_-_Processed_List')?['value'])",
+                  true
+                ]
+              }
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "410c0a5e-5265-4fee-8104-93063b2f2db6"
+          },
+          "type": "If"
+        },
+        "Delay": {
+          "runAfter": {
+            "Condition_-_Check_If_File_Earlier_Processed": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "169fc808-d7ec-40e2-9cb5-985fec153ea5"
+          },
+          "type": "Wait",
+          "inputs": {
+            "interval": {
+              "count": 10,
+              "unit": "Second"
+            }
+          }
+        },
+        "Condition_to_check_if_file_type_is_not_ppt": {
+          "actions": {
+            "Terminate": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "0799e0ef-ff83-46b8-bd11-b3fe51aae2c9"
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Succeeded"
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_variable_Prompt_Output": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "not": {
+              "equals": [
+                "@or(endsWith(toLower(coalesce(triggerOutputs()?['body/{FilenameWithExtension}'], '')), '.pptx'),   endsWith(toLower(coalesce(triggerOutputs()?['body/{FilenameWithExtension}'], '')), '.ppt')\r\n)",
+                true
+              ]
+            }
+          },
+          "metadata": {
+            "operationMetadataId": "0389b8d3-06f0-44aa-a5c9-afd1daacb945"
+          },
+          "type": "If"
+        },
+        "Initialize_variable_-_varGroupedTags": {
+          "runAfter": {
+            "Initialize_variable_-_Processed_Item_ID": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "97ba2671-40c1-47ea-8c83-59826579cf60"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varGroupedTags",
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "Initialize_variable_-_varGroupedStages": {
+          "runAfter": {
+            "Initialize_variable_-_varGroupedTags": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "09a6b09b-8acc-4bf9-b3e5-9a75992d1a25"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varGroupedStages",
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "Scope_-_Get_Taxonomy_Master": {
+          "actions": {
+            "Get_items_-_Taxonomy_Master": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "317fa5cf-1120-4a13-a456-17d6ae8fd9ee"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline-1",
+                  "operationId": "GetItems",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "ff2ce09f-7d2e-4225-a517-48b3f39274e0",
+                  "$top": 100
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Select_TagNames": {
+              "runAfter": {
+                "Get_items_-_Taxonomy_Master": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "18dd5fb9-464a-40c8-a9b5-30671ba35988"
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Get_items_-_Taxonomy_Master')?['body/value']",
+                "select": {
+                  "tag": "@item()?['TagName']"
+                }
+              }
+            },
+            "Compose_UniqueTags": {
+              "runAfter": {
+                "Select_TagNames": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "7ca8cd0f-15ad-4239-96c7-9406cd967f00"
+              },
+              "type": "Compose",
+              "inputs": "@union(body('Select_TagNames'),body('Select_TagNames'))"
+            },
+            "Apply_to_each": {
+              "foreach": "@outputs('Compose_UniqueTags')",
+              "actions": {
+                "Filter_array": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "ffb82b81-d360-45c4-bb02-bc546569b27d"
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_-_Taxonomy_Master')?['body/value']",
+                    "where": "@equals(item()?['TagName'],items('Apply_to_each')?['tag'])"
+                  }
+                },
+                "Append_to_array_variable": {
+                  "runAfter": {
+                    "Select_4": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "9a6961b3-ca83-4320-92c8-d29523378428"
+                  },
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "varGroupedTags",
+                    "value": {
+                      "tag": "@{items('Apply_to_each')?['tag']}",
+                      "tagdefinition": "@{first(body('Filter_array'))?['TagDefinition']}",
+                      "values": "@body('Select_4')"
+                    }
+                  }
+                },
+                "Select_4": {
+                  "runAfter": {
+                    "Filter_array": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "ce20a925-57f8-45d1-9b72-e77d16faa062"
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_array')",
+                    "select": {
+                      "tagValue": "@item()?['TagValue']",
+                      "tagValueDefinition": "@item()?['TagValueDefinition']"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Compose_UniqueTags": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "66ecf587-37d7-4855-ac05-03f574d7818f"
+              },
+              "type": "Foreach"
+            },
+            "Compose_Grouped_Tags": {
+              "runAfter": {
+                "Apply_to_each": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "86903e1e-b85e-4c14-85f0-fd3cdace8e21"
+              },
+              "type": "Compose",
+              "inputs": "@variables('varGroupedTags')"
+            },
+            "Select_-_Taxonomy_Master": {
+              "runAfter": {
+                "Compose_Grouped_Tags": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "19990505-fa04-4a52-9729-c61f816c2a9b"
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Get_items_-_Taxonomy_Master')?['body/value']",
+                "select": {
+                  "tag": "@item()?['TagName']",
+                  "tagvalue": "@item()?['TagValue']",
+                  "tagdefinition": "@item()?['TagDefinition']",
+                  "tagvaluedefinition": "@item()?['TagValueDefinition']"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Condition_to_check_if_file_type_is_not_ppt": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "c2311575-5b8f-4022-af55-d8c8f8c0880e"
+          },
+          "type": "Scope"
+        },
+        "Scope_-_Get_GTM_Hierarchy": {
+          "actions": {
+            "Get_items_-_GTM_Hierarchy": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "05fb8b13-6c0b-4ccd-8548-bbdd6f3b77a1"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline-1",
+                  "operationId": "GetItems",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "afad66d6-35ce-4376-9934-783cba6ceb1a",
+                  "$top": 100
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Select_-_GTM_Hierarchy": {
+              "runAfter": {
+                "Get_items_-_GTM_Hierarchy": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "d44c5ffb-0324-48e7-88ec-be451d467f61"
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Get_items_-_GTM_Hierarchy')?['body/value']",
+                "select": {
+                  "conversation": "@item()?['Conversation']",
+                  "customerOutcome": "@item()?['CustomerOutcome']",
+                  "scenario": "@item()?['Scenario']",
+                  "products": "@item()?['Products']"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Scope_-_Get_Taxonomy_Master": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "e0563d86-6f02-4ef1-9996-31d7e1c986c4"
+          },
+          "type": "Scope"
+        },
+        "Scope_-_Get_Stage_N_Activities": {
+          "actions": {
+            "Get_items_-_StageActivity": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "8faef6eb-070c-4d40-93d7-9081411ec541"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline-1",
+                  "operationId": "GetItems",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "0f0ed3ff-c087-43bf-8733-1bea8437d500",
+                  "$top": 100
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Select_Stages": {
+              "runAfter": {
+                "Get_items_-_StageActivity": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "a3f878b7-fb0b-4652-9a04-5b3b7c2de13f"
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Get_items_-_StageActivity')?['body/value']",
+                "select": {
+                  "stage": "@item()?['MCEMStage']"
+                }
+              }
+            },
+            "Compose_UniqueStages": {
+              "runAfter": {
+                "Select_Stages": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "91667adf-09ca-4d1c-abec-b6d3f637f79c"
+              },
+              "type": "Compose",
+              "inputs": "@union(body('Select_Stages'),body('Select_Stages'))"
+            },
+            "Apply_to_each_1": {
+              "foreach": "@outputs('Compose_UniqueStages')",
+              "actions": {
+                "Filter_array_1": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "f2c08887-4cab-4d3e-a338-0b8ab881c001"
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Get_items_-_StageActivity')?['body/value']",
+                    "where": "@equals(item()?['MCEMStage'],items('Apply_to_each_1')?['stage'])"
+                  }
+                },
+                "Append_to_array_variable_1": {
+                  "runAfter": {
+                    "Select_Activity": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "45f5fd28-e0ba-421b-9fb1-f8778f26d994"
+                  },
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "varGroupedStages",
+                    "value": {
+                      "stage": "@{items('Apply_to_each_1')?['stage']}",
+                      "tagdefinition": "@{first(body('Filter_array_1'))?['StageDescription']}",
+                      "values": "@body('Select_Activity')"
+                    }
+                  }
+                },
+                "Select_Activity": {
+                  "runAfter": {
+                    "Filter_array_1": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "29adf1e7-4062-42c6-98a5-dd9cd4a38529"
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Filter_array_1')",
+                    "select": {
+                      "activity": "@item()?['Activity']",
+                      "activityDescription": "@item()?['ActivityDescription']"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Compose_UniqueStages": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "bace654f-72b1-4698-a01a-13e81d4a0e28"
+              },
+              "type": "Foreach"
+            },
+            "Compose_StageActivity": {
+              "runAfter": {
+                "Apply_to_each_1": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "fcd3c4dc-7ae0-4fa7-ba11-f7c35cf2bffd"
+              },
+              "type": "Compose",
+              "inputs": "@variables('varGroupedStages')"
+            },
+            "Select_-_StageActivity": {
+              "runAfter": {
+                "Compose_StageActivity": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "445ef6ff-2035-4f49-8dd3-0c597e6a51ac"
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Get_items_-_StageActivity')?['body/value']",
+                "select": {
+                  "stage": "@item()?['MCEMStage']",
+                  "stageDefinition": "@item()?['StageDescription']",
+                  "activity": "@item()?['Activity']",
+                  "activityDescription": "@item()?['ActivityDescription']"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Scope_-_Get_GTM_Hierarchy": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "4c078857-72c4-425b-95d2-2a317d6abd83"
+          },
+          "type": "Scope"
+        },
+        "Compose_-_Prompt_Output": {
+          "runAfter": {
+            "Scope_Process_File": [
+              "Succeeded",
+              "TimedOut",
+              "Skipped"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "dfc61b47-9115-43ba-b5b2-cb3f8412cb0e"
+          },
+          "type": "Compose",
+          "inputs": "@variables('varPromptOutput')"
+        },
+        "Parse_JSON": {
+          "runAfter": {
+            "Compose_-_Prompt_Output": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "b90ad286-4e11-4d22-ace7-deb46b7c74b0"
+          },
+          "type": "ParseJson",
+          "inputs": {
+            "content": "@outputs('Compose_-_Prompt_Output')",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "content_category": {
+                  "type": "string"
+                },
+                "usage_scope": {
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "segment": {
+                  "type": "string"
+                },
+                "industry": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "cxo": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "solution_area": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "conversation": {
+                  "type": "string"
+                },
+                "customer_outcome": {
+                  "type": "string"
+                },
+                "scenario": {
+                  "type": "string"
+                },
+                "product": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "mcem_stage": {
+                  "type": "string"
+                },
+                "activity": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number"
+                },
+                "reasoning": {
+                  "type": "string"
+                },
+                "auto_corrections": {
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "Condition_-_Item_to_be_created_or_updated": {
+          "actions": {
+            "Create_item": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "6d2b2a55-8f53-41be-8c0b-e94d75f708c1"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+                  "item/Title": "@triggerBody()?['{FilenameWithExtension}']",
+                  "item/FileUniqueId": "@triggerBody()?['ID']",
+                  "item/FilePath": "@triggerBody()?['{FullPath}']",
+                  "item/FileLink": "@triggerBody()?['{Link}']",
+                  "item/FileAuthor": "@triggerBody()?['Author/DisplayName']",
+                  "item/FileVersion": "@triggerBody()?['{VersionNumber}']",
+                  "item/FileModified": "@triggerBody()?['Modified']",
+                  "item/Summary": "@body('Parse_JSON')?['reasoning']",
+                  "item/ProcessingStatus/Value": "Success",
+                  "item/ProcessedTime": "@utcNow()",
+                  "item/ContentCategory": "@if(empty(body('Parse_JSON')?['content_category']),'',body('Parse_JSON')?['content_category'])",
+                  "item/UsageScope": "@body('Parse_JSON')?['usage_scope']",
+                  "item/Audience": "@body('Parse_JSON')?['audience']",
+                  "item/Segment": "@body('Parse_JSON')?['segment']",
+                  "item/Industry": "@body('Parse_JSON')?['industry']",
+                  "item/CXO": "@body('Parse_JSON')?['cxo']",
+                  "item/SolutionArea": "@body('Parse_JSON')?['solution_area']",
+                  "item/Conversations": "@body('Parse_JSON')?['conversation']",
+                  "item/CustomerOutcomes": "@body('Parse_JSON')?['customer_outcome']",
+                  "item/Scenario": "@body('Parse_JSON')?['scenario']",
+                  "item/Product": "@body('Parse_JSON')?['product']",
+                  "item/MCEMStage": "@body('Parse_JSON')?['mcem_stage']",
+                  "item/Activities": "@body('Parse_JSON')?['activity']",
+                  "item/ReviewStatus/Value": "Pending Review"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PostItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Parse_JSON": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {
+              "Update_item": {
+                "runAfter": {},
+                "metadata": {
+                  "operationMetadataId": "23000d30-c378-4476-a8df-dcb81df8fad0"
+                },
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "parameters": {
+                    "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                    "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+                    "id": "@variables('varExistingItemID')",
+                    "item/Title": "@triggerBody()?['{Name}']",
+                    "item/FileUniqueId": "@triggerBody()?['ID']",
+                    "item/FilePath": "@triggerBody()?['{FullPath}']",
+                    "item/FileLink": "@triggerBody()?['{Link}']",
+                    "item/FileAuthor": "@triggerBody()?['Author/DisplayName']",
+                    "item/FileVersion": "@triggerBody()?['{VersionNumber}']",
+                    "item/FileModified": "@triggerBody()?['Modified']",
+                    "item/Summary": "@body('Parse_JSON')?['reasoning']",
+                    "item/ProcessingStatus/Value": "Success",
+                    "item/ProcessedTime": "@utcNow()",
+                    "item/ContentCategory": "@body('Parse_JSON')?['content_category']",
+                    "item/UsageScope": "@body('Parse_JSON')?['usage_scope']",
+                    "item/Audience": "@body('Parse_JSON')?['audience']",
+                    "item/Segment": "@body('Parse_JSON')?['segment']",
+                    "item/Industry": "@body('Parse_JSON')?['industry']",
+                    "item/CXO": "@body('Parse_JSON')?['cxo']",
+                    "item/SolutionArea": "@body('Parse_JSON')?['solution_area']",
+                    "item/Conversations": "@body('Parse_JSON')?['conversation']",
+                    "item/CustomerOutcomes": "@body('Parse_JSON')?['customer_outcome']",
+                    "item/Scenario": "@body('Parse_JSON')?['scenario']",
+                    "item/Product": "@body('Parse_JSON')?['product']",
+                    "item/MCEMStage": "@body('Parse_JSON')?['mcem_stage']",
+                    "item/Activities": "@body('Parse_JSON')?['activity']",
+                    "item/ReviewStatus/Value": "Pending Review"
+                  },
+                  "host": {
+                    "connectionName": "shared_sharepointonline",
+                    "operationId": "PatchItem",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                  }
+                }
+              }
+            }
+          },
+          "expression": {
+            "and": [
+              {
+                "equals": [
+                  "@variables('varIsNewDocument')",
+                  "@true"
+                ]
+              }
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "b1af1293-ef3b-4aa5-bc2b-dc3232c7adef"
+          },
+          "type": "If"
+        },
+        "Scope_Process_File": {
+          "actions": {
+            "Get_file_content": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "e5eea2a2-9d2f-48bc-ae24-a3e4bb62c14a"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetFileContent",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "id": "@triggerOutputs()?['body/{Identifier}']",
+                  "inferContentType": true
+                },
+                "authentication": "@parameters('$authentication')",
+                "retryPolicy": {
+                  "type": "fixed",
+                  "count": 4,
+                  "interval": "PT5S"
+                }
+              }
+            },
+            "Compose_-_File_Name": {
+              "runAfter": {
+                "Get_file_content": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "82c03d56-5199-483a-bbc8-3178a14d7e22"
+              },
+              "type": "Compose",
+              "inputs": "@{formatDateTime(utcNow(),'ddMMyyyyhhmmss')}_@{triggerBody()?['{FilenameWithExtension}']}"
+            },
+            "Create_file": {
+              "runAfter": {
+                "Compose_-_File_Name": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "ce21212e-ae19-40b0-aaf6-c787384e0c1f"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_onedriveforbusiness",
+                  "operationId": "CreateFile",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                },
+                "parameters": {
+                  "folderPath": "/Temp",
+                  "name": "@outputs('Compose_-_File_Name')",
+                  "body": "@body('Get_file_content')"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "contentTransfer": {
+                  "transferMode": "Chunked"
+                }
+              }
+            },
+            "Convert_file": {
+              "runAfter": {
+                "Create_file": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "965ae57e-1eca-48e8-9bd2-bc7d6071c9a2"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_onedriveforbusiness-1",
+                  "operationId": "ConvertFile",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                },
+                "parameters": {
+                  "id": "@outputs('Create_file')?['body/Id']",
+                  "type": "PDF"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Condition": {
+              "actions": {
+                "Convert_file_Guidance_File": {
+                  "runAfter": {
+                    "Create_file_Guidance_File": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "7b4d8b8b-891f-429e-90dd-73fa9fd72e5a"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_onedriveforbusiness",
+                      "operationId": "ConvertFile",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                    },
+                    "parameters": {
+                      "id": "@outputs('Create_file_Guidance_File')?['body/Id']",
+                      "type": "PDF"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Get_file_content_Guidance_File": {
+                  "runAfter": {},
+                  "metadata": {
+                    "%252fShared%2bDocuments%252fTagging%2bGuidance%252fGTM%2bDetails.pptx": "/Shared Documents/Tagging Guidance/GTM Details.pptx",
+                    "operationMetadataId": "c85ba529-9c63-4491-9edf-9ddd88648526"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "GetFileContent",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                      "id": "%252fShared%2bDocuments%252fTagging%2bGuidance%252fGTM%2bDetails.pptx",
+                      "inferContentType": true
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Create_file_Guidance_File": {
+                  "runAfter": {
+                    "Get_file_content_Guidance_File": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "39560f02-1fba-4a50-a03b-a6650cb92528"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_onedriveforbusiness",
+                      "operationId": "CreateFile",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                    },
+                    "parameters": {
+                      "folderPath": "/Temp",
+                      "name": "Tagging_Guidance.pptx",
+                      "body": "@body('Get_file_content_Guidance_File')"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runtimeConfiguration": {
+                    "contentTransfer": {
+                      "transferMode": "Chunked"
+                    }
+                  }
+                },
+                "Run_a_prompt_1": {
+                  "runAfter": {
+                    "Convert_file_Guidance_File": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "fc1f1d00-3731-4c3e-a83e-3f03c40fadf1",
+                    "flowSystemMetadata": {
+                      "portalOperationApiDisplayNameOverride": "AI Builder",
+                      "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aibuilderIcon2026.8e878397.png",
+                      "portalOperationBrandColorOverride": "#0A76C4",
+                      "portalOperationApiTierOverride": "Standard"
+                    }
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "recordId": "b4408aca-88c3-4061-aef8-838e45d2bb97",
+                      "item/requestv2/stage_activity_json": "@variables('varGroupedStages')",
+                      "item/requestv2/gtm_hierarchy_json": "@body('Select_-_GTM_Hierarchy')",
+                      "item/requestv2/taxonomy_json": "@variables('varGroupedTags')",
+                      "item/requestv2/guidance_file/base64Encoded": "@base64(body('Convert_file_Guidance_File'))",
+                      "item/requestv2/document_text/base64Encoded": "@base64(body('Convert_file'))"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "aibuilderpredict_customprompt",
+                      "apiId": "providers/Microsoft.ProcessSimple/operationGroups/aibuilder"
+                    }
+                  }
+                },
+                "Set_variable_Prompt_Output_2": {
+                  "runAfter": {
+                    "Run_a_prompt_1": [
+                      "Succeeded"
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "49d05861-0474-482b-a9cb-88f8fb2e1721"
+                  },
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "varPromptOutput",
+                    "value": "@outputs('Run_a_prompt_1')?['body/responsev2/predictionOutput/text']"
+                  }
+                }
+              },
+              "runAfter": {
+                "Convert_file": [
+                  "Succeeded"
+                ]
+              },
+              "else": {
+                "actions": {
+                  "Run_a_prompt": {
+                    "runAfter": {},
+                    "metadata": {
+                      "operationMetadataId": "b372575b-6e4e-4892-860c-7c4b5afeee54",
+                      "flowSystemMetadata": {
+                        "portalOperationApiDisplayNameOverride": "AI Builder",
+                        "portalOperationIconOverride": "https://content.powerapps.com/resource/makerx/static/pauto/images/designeroperations/aibuilderIcon2026.8e878397.png",
+                        "portalOperationBrandColorOverride": "#0A76C4",
+                        "portalOperationApiTierOverride": "Standard"
+                      }
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "parameters": {
+                        "recordId": "62f111a7-0b06-405e-9c93-0c21ecad01d9",
+                        "item/requestv2/stage_activity_json": "@variables('varGroupedStages')",
+                        "item/requestv2/gtm_hierarchy_json": "@body('Select_-_GTM_Hierarchy')",
+                        "item/requestv2/taxonomy_json": "@variables('varGroupedTags')",
+                        "item/requestv2/document_text/base64Encoded": "@base64(body('Convert_file'))"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "aibuilderpredict_customprompt",
+                        "apiId": "providers/Microsoft.ProcessSimple/operationGroups/aibuilder"
+                      }
+                    }
+                  },
+                  "Set_variable_PromptOutput": {
+                    "runAfter": {
+                      "Run_a_prompt": [
+                        "Succeeded"
+                      ]
+                    },
+                    "metadata": {
+                      "operationMetadataId": "8e87d42e-68f4-4451-8afc-65b08889c02c"
+                    },
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "varPromptOutput",
+                      "value": "@outputs('Run_a_prompt')?['body/responsev2/predictionOutput/text']"
+                    }
+                  }
+                }
+              },
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@variables('varIncludeGuidance')",
+                      "@true"
+                    ]
+                  }
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "ba8ef6c1-d15f-4cf7-9b68-4f13c4679a1d"
+              },
+              "type": "If"
+            }
+          },
+          "runAfter": {
+            "Delay": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "3edf860b-8f0b-4f01-bc82-84bddbc391e8"
+          },
+          "type": "Scope"
+        },
+        "Scope_Handle_Failure": {
+          "actions": {
+            "Create_item_Failed_Status": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "6d2b2a55-8f53-41be-8c0b-e94d75f708c1"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+                  "item/Title": "@triggerBody()?['{FilenameWithExtension}']",
+                  "item/FileUniqueId": "@triggerBody()?['ID']",
+                  "item/FilePath": "@triggerBody()?['{FullPath}']",
+                  "item/FileLink": "@triggerBody()?['{Link}']",
+                  "item/FileVersion": "@triggerBody()?['{VersionNumber}']",
+                  "item/FileModified": "@triggerBody()?['Modified']",
+                  "item/ProcessingStatus/Value": "Failed",
+                  "item/ProcessedTime": "@utcNow()"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PostItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                }
+              }
+            },
+            "Terminate_2": {
+              "runAfter": {
+                "Scope_Delete_Temp_Files": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "deac9ac4-7a90-4857-8065-62ded41af748"
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Succeeded"
+              }
+            },
+            "Scope_Delete_Temp_Files": {
+              "actions": {
+                "Delete_Converted_file": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "5ab2f3b0-2ce1-42a2-8e12-d215bdb7ca03"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_onedriveforbusiness",
+                      "operationId": "DeleteFile",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                    },
+                    "parameters": {
+                      "id": "@outputs('Create_file')?['body/Id']"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Condition_If_Guidance_File_Created": {
+                  "actions": {
+                    "Delete_file_Guidance_file": {
+                      "runAfter": {},
+                      "metadata": {
+                        "operationMetadataId": "c62b2e14-fcde-4064-aa95-889ad91846e9"
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_onedriveforbusiness",
+                          "operationId": "DeleteFile",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                        },
+                        "parameters": {
+                          "id": "@outputs('Create_file_Guidance_File')?['body/Id']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Delete_Converted_file": [
+                      "Succeeded"
+                    ]
+                  },
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@variables('varIncludeGuidance')",
+                          "@true"
+                        ]
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "9a42d10a-e623-4959-98b3-b9cfabdd61e9"
+                  },
+                  "type": "If"
+                }
+              },
+              "runAfter": {
+                "Create_item_Failed_Status": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "53c5f5c2-90b6-43c4-a824-9c44c91e01aa"
+              },
+              "type": "Scope"
+            }
+          },
+          "runAfter": {
+            "Scope_Process_File": [
+              "Failed"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "6f2739d2-3cc8-46e8-8412-b4a80e0b033f"
+          },
+          "type": "Scope"
+        },
+        "Initialize_variable_Include_Guidance": {
+          "runAfter": {
+            "Initialize_variable_-_varGroupedStages": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "01a8f6e3-97da-4fad-b049-e6e85dd270fe"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varIncludeGuidance",
+                "type": "boolean",
+                "value": true
+              }
+            ]
+          }
+        },
+        "Initialize_variable_Prompt_Output": {
+          "runAfter": {
+            "Initialize_variable_Include_Guidance": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "b0b22e9f-00c0-44c1-ae41-9bb2fabf2a38"
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varPromptOutput",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "Scope_Handle_Parse_Error": {
+          "actions": {
+            "Create_item_Failed_Status_1": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "6d2b2a55-8f53-41be-8c0b-e94d75f708c1"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://microsoftapc.sharepoint.com/teams/DevCAIP",
+                  "table": "2a48335c-d06e-4e9e-9afb-0aae308ec907",
+                  "item/Title": "@triggerBody()?['{FilenameWithExtension}']",
+                  "item/FileUniqueId": "@triggerBody()?['ID']",
+                  "item/FilePath": "@triggerBody()?['{FullPath}']",
+                  "item/FileLink": "@triggerBody()?['{Link}']",
+                  "item/FileVersion": "@triggerBody()?['{VersionNumber}']",
+                  "item/FileModified": "@triggerBody()?['Modified']",
+                  "item/ProcessingStatus/Value": "Failed",
+                  "item/ProcessedTime": "@utcNow()"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PostItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                }
+              }
+            },
+            "Scope_Delete_Temp_Files_3_1": {
+              "actions": {
+                "Delete_file_Converted_File_1": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "287f16d6-e4e6-4c8a-9e97-5a1b0ca76644"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_onedriveforbusiness",
+                      "operationId": "DeleteFile",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                    },
+                    "parameters": {
+                      "id": "@outputs('Create_file')?['body/Id']"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Condition_2_If_Guidance_Created_1": {
+                  "actions": {
+                    "Delete_file_Guidance_File_1": {
+                      "runAfter": {},
+                      "metadata": {
+                        "operationMetadataId": "6852cbf7-5092-4840-8db9-72761022c106"
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_onedriveforbusiness",
+                          "operationId": "DeleteFile",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                        },
+                        "parameters": {
+                          "id": "@outputs('Create_file_Guidance_File')?['body/Id']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Delete_file_Converted_File_1": [
+                      "Succeeded"
+                    ]
+                  },
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@variables('varIncludeGuidance')",
+                          "@true"
+                        ]
+                      }
+                    ]
+                  },
+                  "metadata": {
+                    "operationMetadataId": "0a6ac75c-0632-4d3c-9bb2-df51f06756c8"
+                  },
+                  "type": "If"
+                }
+              },
+              "runAfter": {
+                "Create_item_Failed_Status_1": [
+                  "Succeeded"
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "a62bc485-efb0-45b0-8d17-15ddca882c7f"
+              },
+              "type": "Scope"
+            }
+          },
+          "runAfter": {
+            "Parse_JSON": [
+              "Failed"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "492d6ac2-72b3-4595-9f9a-e9413307cbdb"
+          },
+          "type": "Scope"
+        },
+        "Scope_Delete_Temp_Files_3": {
+          "actions": {
+            "Delete_file_Converted_File_2": {
+              "runAfter": {},
+              "metadata": {
+                "operationMetadataId": "a355fe11-4771-46ea-ba73-cdf0a5eaa54f"
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_onedriveforbusiness",
+                  "operationId": "DeleteFile",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                },
+                "parameters": {
+                  "id": "@outputs('Create_file')?['body/Id']"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Condition_2_If_Guidance_Created": {
+              "actions": {
+                "Delete_file_Guidance_File_2": {
+                  "runAfter": {},
+                  "metadata": {
+                    "operationMetadataId": "0effede4-e5e0-41d2-a230-221db5ba11be"
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_onedriveforbusiness",
+                      "operationId": "DeleteFile",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_onedriveforbusiness"
+                    },
+                    "parameters": {
+                      "id": "@outputs('Create_file_Guidance_File')?['body/Id']"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "runAfter": {
+                "Delete_file_Converted_File_2": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@variables('varIncludeGuidance')",
+                      "@true"
+                    ]
+                  }
+                ]
+              },
+              "metadata": {
+                "operationMetadataId": "50fd1c9b-9c62-492d-b6a4-af00ed2da802"
+              },
+              "type": "If"
+            }
+          },
+          "runAfter": {
+            "Condition_-_Item_to_be_created_or_updated": [
+              "Succeeded"
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "37fadf74-af2c-4475-992e-5e9744d1bf19"
+          },
+          "type": "Scope"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

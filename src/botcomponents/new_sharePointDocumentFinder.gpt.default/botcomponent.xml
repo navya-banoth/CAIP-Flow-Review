@@ -1,0 +1,11 @@
+<botcomponent schemaname="new_sharePointDocumentFinder.gpt.default">
+  <componenttype>15</componenttype>
+  <description>Helps users quickly locate and retrieve documents stored in SharePoint based on keywords, metadata, or filters.</description>
+  <iscustomizable>0</iscustomizable>
+  <name>SharePoint Document Finder</name>
+  <parentbotid>
+    <schemaname>new_sharePointDocumentFinder</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>
